@@ -25,6 +25,7 @@ import { IEditorService } from '../../../../../workbench/services/editor/common/
 import { IFocusedSessionHostService, ISessionHost } from '../../../../../workbench/services/sessions/browser/sessionHost.js';
 import { IChat, ISession, SessionStatus } from '../../../../../workbench/services/sessions/common/session.js';
 import { stubSessionHosts } from '../../../../../workbench/contrib/sessions/test/browser/sessionHostTestUtils.js';
+import { ISessionEditorWorkingSetService, SessionEditorWorkingSetService } from '../../../layout/common/sessionEditorWorkingSet.js';
 import { SessionBrowserViewController } from '../../browser/sessionBrowserView.js';
 
 suite('SessionBrowserViewController', () => {
@@ -95,6 +96,8 @@ suite('SessionBrowserViewController', () => {
 			registerContextualFilter: value => { filter = value; return Disposable.None; },
 		});
 		instantiationService.stub(IBrowserViewWorkbenchService, browserService);
+		const workingSetService = new SessionEditorWorkingSetService();
+		instantiationService.stub(ISessionEditorWorkingSetService, workingSetService);
 		store.add(instantiationService.createInstance(SessionBrowserViewController));
 
 		function input(owner?: IBrowserViewOwner) {
@@ -114,7 +117,7 @@ suite('SessionBrowserViewController', () => {
 			return input;
 		}
 
-		return { first, second, mainSession, focusedSession, chatWindowSession, chatWindowGroup, onWillOpenEditor, onDidAddGroup, handler: handler!, filter: filter!, input };
+		return { first, second, mainSession, focusedSession, chatWindowSession, chatWindowGroup, onWillOpenEditor, onDidAddGroup, workingSetService, handler: handler!, filter: filter!, input };
 	}
 
 	test('only automatically opens agent pages owned by the main window active session', () => {
@@ -188,6 +191,22 @@ suite('SessionBrowserViewController', () => {
 		first.isArchived.set(true, undefined);
 		assert.deepStrictEqual({ afterSwap, afterOtherArchived, afterOwnerArchived: page.isDisposed() }, {
 			afterSwap: false, afterOtherArchived: false, afterOwnerArchived: true,
+		});
+	});
+
+	test('keeps the session\'s pages while one of its subagent chats is shown', () => {
+		const { first, onWillOpenEditor, workingSetService, filter, input } = setup();
+		const page = input({ type: 'agent', sessionId: first.mainChat.get().resource.toString() });
+		onWillOpenEditor.fire({ editor: page, groupId: 1 });
+		const subagent = first.chats.get()[2].resource;
+		const restore = workingSetService.beginRestore({ sessionResource: first.resource, chatResource: subagent });
+		page.dispose();
+		restore.dispose();
+		const afterChatSwap = page.isDisposed();
+		const inSubagentChat = filter.include(page, { activeSessionId: subagent.with({ query: 'subagentChatResource=ahp-chat%3A%2F%2Fsubagent', fragment: 'subagent/task' }).toString() });
+		page.dispose();
+		assert.deepStrictEqual({ afterChatSwap, inSubagentChat, afterUserClose: page.isDisposed() }, {
+			afterChatSwap: false, inSubagentChat: true, afterUserClose: true,
 		});
 	});
 

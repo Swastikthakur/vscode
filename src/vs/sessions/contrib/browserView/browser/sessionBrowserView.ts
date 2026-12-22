@@ -17,6 +17,7 @@ import { ISessionsManagementService } from '../../../../workbench/contrib/sessio
 import { getFocusedSessionChatSource, getMainWindowHost, IFocusedSessionHostService, ISessionHostService } from '../../../../workbench/services/sessions/browser/sessionHost.js';
 import { ISession } from '../../../../workbench/services/sessions/common/session.js';
 import { IObservable, runOnChange } from '../../../../base/common/observable.js';
+import { ISessionEditorWorkingSetService } from '../../layout/common/sessionEditorWorkingSet.js';
 
 export class SessionBrowserViewController extends Disposable implements IWorkbenchContribution {
 
@@ -36,6 +37,7 @@ export class SessionBrowserViewController extends Disposable implements IWorkben
 		@IBrowserViewWorkbenchService private readonly _browserViewService: IBrowserViewWorkbenchService,
 		@IEditorService private readonly _editorService: IEditorService,
 		@IEditorGroupsService private readonly _editorGroupsService: IEditorGroupsService,
+		@ISessionEditorWorkingSetService private readonly _editorWorkingSetService: ISessionEditorWorkingSetService,
 	) {
 		super();
 		this._mainWindowSession = getMainWindowHost(this._sessionHostService).session;
@@ -137,9 +139,9 @@ export class SessionBrowserViewController extends Disposable implements IWorkben
 		store.add(input.onBeforeDispose(e => {
 			const activeSession = host?.session.get();
 
-			// If the input is being disposed, but we are not currently in the owning session,
-			// assume a session swap is happening and do not actually dispose the browser yet.
-			if (session.sessionId !== activeSession?.sessionId) {
+			// Keep the browser while a session swap or a working-set restore closes it. With chat-scoped
+			// working sets, switching to another chat of the same session (such as a subagent's) closes it too.
+			if (session.sessionId !== activeSession?.sessionId || this._editorWorkingSetService.restoreState.get().restoring) {
 				e.veto();
 			}
 		}));
