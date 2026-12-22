@@ -409,7 +409,8 @@ export class SessionChatInputToolbar extends Disposable {
 	/**
 	 * Whether the reflected chat is a subagent (worker) chat. Its pills describe
 	 * the session the subagent was spawned from rather than the subagent's own
-	 * work, so the row stays hidden there.
+	 * work, so the row shows only the session's browsers there, which the user
+	 * opens the subagent's chat to watch it work in.
 	 */
 	private readonly _isSubagentChat: IObservable<boolean> = derived(this, reader => this._chat.read(reader)?.origin?.kind === ChatOriginKind.Tool);
 
@@ -776,11 +777,12 @@ export class SessionChatInputToolbar extends Disposable {
 		this._inputPills = this._register(instantiationService.createInstance(ChatInputPills, undefined, {
 			debugName: 'SessionChatInputToolbar.content',
 			compact,
-			enabled: pillsVisible,
+			enabled: constObservable(true),
 			sources: derived(reader => {
 				const changesHidden = changesOptions?.hidden?.read(reader) ?? false;
+				const browsersOnly = !pillsVisible.read(reader);
 				return sources.sources
-					.filter(source => !changesHidden || source.kind !== SessionChatPillKind.Changes)
+					.filter(source => (!changesHidden || source.kind !== SessionChatPillKind.Changes) && (!browsersOnly || source.kind === SessionChatPillKind.Browsers))
 					.flatMap(source => source.kind === SessionChatPillKind.Artifacts ? [...integratedSources.read(reader), source] : [source]);
 			}),
 			offeredKinds: SESSION_CHAT_PILL_KINDS,

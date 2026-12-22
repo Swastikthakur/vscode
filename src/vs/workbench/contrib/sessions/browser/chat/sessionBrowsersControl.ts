@@ -116,11 +116,13 @@ export class SessionBrowsersControl extends Disposable {
 	}
 
 	private _collectOwnerIds(session: ISession, chat: IChat, reader: IReader): ReadonlySet<string> {
-		const ownerIds = new Set<string>([chat.resource.toString()]);
 		const chats = session.chats.read(reader);
+		// A subagent's chat lists its session's browsers, so start from the chat that started its subagents.
+		const root = this._getRootChat(chats, chat);
+		const ownerIds = new Set<string>([root.resource.toString()]);
 		// Subagents can start subagents, so walk all tool-origin descendants, guarding against cycles.
-		const visited = new ResourceSet([chat.resource]);
-		const pending = [chat.resource];
+		const visited = new ResourceSet([root.resource]);
+		const pending = [root.resource];
 		for (let parent = pending.shift(); parent; parent = pending.shift()) {
 			for (const candidate of chats) {
 				if (candidate.origin?.kind !== ChatOriginKind.Tool || !isEqual(candidate.origin.parentChat, parent) || visited.has(candidate.resource)) {
@@ -132,6 +134,22 @@ export class SessionBrowsersControl extends Disposable {
 			}
 		}
 		return ownerIds;
+	}
+
+	/** The chat that started `chat`'s chain of subagents, or `chat` itself. */
+	private _getRootChat(chats: readonly IChat[], chat: IChat): IChat {
+		const visited = new ResourceSet([chat.resource]);
+		let root = chat;
+		while (root.origin?.kind === ChatOriginKind.Tool && root.origin.parentChat && !visited.has(root.origin.parentChat)) {
+			const parentChat = root.origin.parentChat;
+			const parent = chats.find(candidate => isEqual(candidate.resource, parentChat));
+			if (!parent) {
+				break;
+			}
+			visited.add(parent.resource);
+			root = parent;
+		}
+		return root;
 	}
 
 	private _entry(label: string, input: BrowserEditorInput | undefined, chat: IChat | undefined): IChatPillEntry {

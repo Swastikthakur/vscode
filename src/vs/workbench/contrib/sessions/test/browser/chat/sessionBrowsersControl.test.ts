@@ -30,6 +30,8 @@ interface IControlSpec {
 	readonly withoutSubagent?: boolean;
 	/** Add a subagent started by the subagent, plus a tool origin that points back to form a cycle. */
 	readonly withNestedSubagent?: boolean;
+	/** The chat whose pill is shown; the main chat by default. */
+	readonly viewedChat?: 'subagent' | 'nestedSubagent';
 }
 
 interface IControlHarness {
@@ -59,7 +61,7 @@ function createControl(spec: IControlSpec, store: ReturnType<typeof ensureNoDisp
 		override readonly resource = subagent.resource;
 		override readonly origin = { kind: ChatOriginKind.Tool, parentChat: nestedSubagent.resource };
 	}();
-	const chats = observableValue<readonly IChat[]>('chats', spec.withoutSubagent ? [mainChat] : spec.withNestedSubagent ? [mainChat, nestedSubagent, cycle, subagent] : [mainChat, subagent]);
+	const chats = observableValue<readonly IChat[]>('chats', spec.withoutSubagent ? [mainChat] : spec.withNestedSubagent ? [mainChat, nestedSubagent, subagent, cycle] : [mainChat, subagent]);
 	const session = new class extends mock<ITestSessionWithChat>() {
 		override readonly resource = URI.parse('session:main');
 		override readonly chats = chats;
@@ -108,7 +110,7 @@ function createControl(spec: IControlSpec, store: ReturnType<typeof ensureNoDisp
 
 	const control = store.add(new SessionBrowsersControl(
 		constObservable(session),
-		constObservable(mainChat),
+		constObservable(spec.viewedChat === 'subagent' ? subagent : spec.viewedChat === 'nestedSubagent' ? nestedSubagent : mainChat),
 		constObservable(spec.enabled ?? true),
 		constObservable(spec.visible ?? true),
 		browserViewService,
@@ -215,6 +217,24 @@ suite('SessionBrowsersControl', () => {
 		const harness = createControl({ browsers: [{ title: 'Nested Preview', owner: 'nestedSubagent' }], withNestedSubagent: true }, store);
 
 		assert.deepStrictEqual(sections(harness.control), [{ title: 'Browsers', entries: [{ label: 'Nested Preview', icon: 'globe' }] }]);
+	});
+
+	test('lists the session\'s browsers in a subagent\'s chat', () => {
+		const browsers = [
+			{ title: 'Docs' },
+			{ title: 'Subagent Preview', owner: 'subagent' as const },
+			{ title: 'Nested Preview', owner: 'nestedSubagent' as const },
+			{ title: 'Other Session', owner: 'other' as const },
+		];
+		const expected = [{
+			title: 'Browsers',
+			entries: [{ label: 'Nested Preview', icon: 'globe' }, { label: 'Subagent Preview', icon: 'globe' }, { label: 'Docs', icon: 'globe' }],
+		}];
+
+		assert.deepStrictEqual({
+			subagent: sections(createControl({ browsers, withNestedSubagent: true, viewedChat: 'subagent' }, store).control),
+			nestedSubagent: sections(createControl({ browsers, withNestedSubagent: true, viewedChat: 'nestedSubagent' }, store).control),
+		}, { subagent: expected, nestedSubagent: expected });
 	});
 
 	test('shows a subagent browser registered before the subagent joins the session', () => {

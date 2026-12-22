@@ -1888,7 +1888,7 @@ suite('SessionChatInputToolbar', () => {
 		});
 	});
 
-	test('hides the pills in a subagent chat', () => {
+	test('shows only the session\'s browsers in a subagent chat', () => {
 		const { instantiationService, visibility } = createServices();
 		const workspace = constObservable(upcastPartial<ISessionWorkspace>({ folders: [] }));
 		const changes = constObservable([{
@@ -1930,6 +1930,13 @@ suite('SessionChatInputToolbar', () => {
 			chats: constObservable([chat, subagentChat, forkedChat]),
 			workspace: constObservable(upcastPartial<ISessionWorkspace>({ folders: [] })),
 		});
+		const browser = upcastPartial<BrowserEditorInput>({
+			id: 'browser-1', title: 'Example Page', url: 'https://example.com', onDidChangeLabel: Event.None,
+			model: upcastPartial<BrowserEditorInput['model']>({ owner: { type: 'agent', sessionId: chat.resource.toString() } }),
+		});
+		instantiationService.stub(IBrowserViewWorkbenchService, upcastPartial<IBrowserViewWorkbenchService>({
+			onDidChangeBrowserViews: Event.None, getKnownBrowserViews: () => new Map([['browser-1', browser]]),
+		}));
 		visibility.toggle(SessionChatPillKind.Subagents);
 		const toolbar = store.add(instantiationService.createInstance(SessionChatInputToolbar, false, undefined, undefined, undefined));
 		const read = () => ({
@@ -1944,8 +1951,8 @@ suite('SessionChatInputToolbar', () => {
 		toolbar.setSession(session, forkedChat);
 
 		assert.deepStrictEqual({ main, subagent, fork: read() }, {
-			main: { pills: ['1 File', '1 Subagent'], visible: true },
-			subagent: { pills: [], visible: false },
+			main: { pills: ['1 File', 'Example Page', '1 Subagent'], visible: true },
+			subagent: { pills: ['Example Page'], visible: true },
 			fork: { pills: ['1 File'], visible: true },
 		});
 	});
