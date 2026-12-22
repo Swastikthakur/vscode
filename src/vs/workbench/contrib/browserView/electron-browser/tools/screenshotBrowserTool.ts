@@ -22,7 +22,7 @@ import { GroupsOrder, IEditorGroupsService } from '../../../../services/editor/c
 import { ToolDataSource, type CountTokensCallback, type IPreparedToolInvocation, type IToolData, type IToolImpl, type IToolInvocation, type IToolInvocationPreparationContext, type IToolResult, type ToolProgress } from '../../../chat/common/tools/languageModelToolsService.js';
 import { BrowserViewSharingState, IBrowserViewModel, IBrowserViewWorkbenchService } from '../../common/browserView.js';
 import { BrowserEditorInput } from '../../common/browserEditorInput.js';
-import { errorResult, getBrowserNetworkPolicyError, getSessionId, playwrightInvokeRaw } from './browserToolHelpers.js';
+import { errorResult, getBrowserNetworkPolicyError, getSandboxNetworkRestrictions, getSessionId, playwrightInvokeRaw } from './browserToolHelpers.js';
 import { BrowserChatToolReferenceName } from '../../../../../platform/browserView/common/browserChatToolReferenceNames.js';
 import { OpenPageToolId } from './openBrowserTool.js';
 import { ReadBrowserToolData } from './readBrowserTool.js';
@@ -180,7 +180,7 @@ export class ScreenshotBrowserTool implements IToolImpl {
 		if (!browserViewModel || browserViewModel.sharingState !== BrowserViewSharingState.Shared) {
 			return errorResult(`No browser page found with ID ${params.pageId}`);
 		}
-		if (invocation.context?.sandboxNetworkRestrictions?.sandboxEnabled) {
+		if (getSandboxNetworkRestrictions(invocation)?.sandboxEnabled) {
 			if (!matchesBrowserViewSandboxSession(browserViewModel.owner, browserViewModel.sandboxSessionId, sessionId)) {
 				return errorResult(localize('browser.sandbox.pageNotAvailable', "No browser page found with ID {0} in this sandboxed session.", params.pageId));
 			}

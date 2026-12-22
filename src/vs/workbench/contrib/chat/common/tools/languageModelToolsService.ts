@@ -196,6 +196,8 @@ export interface IToolInvocation {
 	toolSessionResource?: URI;
 	/** Authoritative originating chat, independent of an optional rendering context. Does not authorize tool approval. */
 	originatingChatResource?: URI;
+	/** The originating chat's sandbox network restrictions, independent of an optional rendering context. */
+	sandboxNetworkRestrictions?: ISandboxNetworkRestrictions;
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	parameters: Record<string, any>;
 	tokenBudget?: number;

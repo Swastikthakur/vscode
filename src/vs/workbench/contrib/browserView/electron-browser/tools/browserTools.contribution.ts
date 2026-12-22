@@ -23,7 +23,7 @@ import { IChatService } from '../../../chat/common/chatService/chatService.js';
 import { ILanguageModelToolsService, IToolData, IToolImpl, ToolDataSource, ToolSet } from '../../../chat/common/tools/languageModelToolsService.js';
 import { ILanguageModelToolsConfirmationService } from '../../../chat/common/tools/languageModelToolsConfirmationService.js';
 import { IBrowserViewWorkbenchService } from '../../common/browserView.js';
-import { getBrowserPagesContext, getChatResource, getSessionId } from './browserToolHelpers.js';
+import { getBrowserPagesContext, getChatResource, getSandboxNetworkRestrictions, getSessionId } from './browserToolHelpers.js';
 import { ClickBrowserTool, ClickBrowserToolData } from './clickBrowserTool.js';
 import { DragElementTool, DragElementToolData } from './dragElementTool.js';
 import { HandleDialogBrowserTool, HandleDialogBrowserToolConfirmationContribution, HandleDialogBrowserToolData, HandleDialogBrowserToolId } from './handleDialogBrowserTool.js';
@@ -189,7 +189,7 @@ export class BrowserChatAgentToolsContribution extends Disposable implements IWo
 				if (chatResource) {
 					this._sessionIds.set(sessionId, getAgentHostSessionResource(chatResource));
 				}
-				const restrictions = invocation.context?.sandboxNetworkRestrictions;
+				const restrictions = getSandboxNetworkRestrictions(invocation);
 				if (restrictions) {
 					await this.playwrightService.setSessionNetworkRestrictions(sessionId, restrictions);
 				}

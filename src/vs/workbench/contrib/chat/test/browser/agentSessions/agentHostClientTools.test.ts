@@ -3493,6 +3493,7 @@ suite('AgentHostClientTools', () => {
 			const sessionResource = URI.parse('agent-host-copilot:/session-1');
 			const backendSession = AgentSession.uri('copilot', 'session-1').toString();
 			const subagentChat = buildSubagentChatUri(backendSession, 'task-call-1');
+			const restrictions = { sandboxEnabled: true, allowNetwork: true, allowedDomains: ['example.com'], deniedDomains: [] };
 			await handler.provideChatSessionContent(sessionResource, CancellationToken.None);
 
 			connection.applySessionAction(URI.parse(backendSession), {
@@ -3512,6 +3513,7 @@ suite('AgentHostClientTools', () => {
 						toolInput: '{"task":"build"}',
 						confirmed: ToolCallConfirmationReason.NotNeeded,
 						contributor: { kind: ToolCallContributorKind.Client, clientId: connection.clientId },
+						_meta: { 'vscode.copilotSandboxNetworkRestrictions': restrictions },
 					},
 				},
 			});
@@ -3528,6 +3530,7 @@ suite('AgentHostClientTools', () => {
 					hasContext: call.context !== undefined,
 					chatRequestId: call.chatRequestId,
 					origin: call.originatingChatResource?.toString(),
+					sandbox: call.sandboxNetworkRestrictions,
 					preApprovedKind: call.preApproved?.type,
 				})),
 				completion: connection.dispatchedActions.find(entry =>
@@ -3540,6 +3543,8 @@ suite('AgentHostClientTools', () => {
 					hasContext: false,
 					chatRequestId: undefined,
 					origin: sessionResource.with({ fragment: 'subagent/task-call-1' }).toString(),
+					// The chat's sandbox restrictions apply without a rendering context.
+					sandbox: restrictions,
 					preApprovedKind: ToolConfirmKind.ConfirmationNotNeeded,
 				}],
 				completion: {

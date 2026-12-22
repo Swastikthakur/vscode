@@ -3714,6 +3714,7 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 			parameters = { ...parameters, candidateTools: toolSearchCandidates };
 		}
 
+		const sandboxNetworkRestrictions = readToolCallMeta(toolCall)['vscode.copilotSandboxNetworkRestrictions'];
 		this._logService.info(`[AgentHost] Running client tool: ${toolName} (callId=${toolCall.toolCallId}, withContext=${context !== undefined})`);
 		let result: IToolResult | undefined;
 		let error: unknown;
@@ -3727,11 +3728,13 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 				originatingChatResource: getAgentHostSessionResource(sessionResource).with({
 					fragment: chatURI === this._getRawSessionState(backendSession.toString())?.defaultChat ? '' : getAgentHostChatId(chatURI),
 				}),
+				// The chat's sandbox restrictions apply whether or not a chat view renders the call.
+				sandboxNetworkRestrictions,
 				parameters,
 				context: context ? {
 					sessionResource: context.sessionResource,
 					requestId: request.turnId,
-					sandboxNetworkRestrictions: readToolCallMeta(toolCall)['vscode.copilotSandboxNetworkRestrictions'],
+					sandboxNetworkRestrictions,
 				} : undefined,
 				chatStreamToolCallId: toolCall.toolCallId,
 				preApproved: toolCall.status === ToolCallStatus.PendingConfirmation ? undefined : getClientToolPreApproval(toolCall),

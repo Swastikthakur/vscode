@@ -100,8 +100,8 @@ suite('SessionBrowserViewController', () => {
 		instantiationService.stub(ISessionEditorWorkingSetService, workingSetService);
 		store.add(instantiationService.createInstance(SessionBrowserViewController));
 
-		function input(owner?: IBrowserViewOwner) {
-			const input = store.add(new BrowserEditorInput({ id: 'page' }, async () => { throw new Error('Not needed'); }, upcastPartial<IThemeService>({}), NullTelemetryService, browserService));
+		function input(owner?: IBrowserViewOwner, id = 'page') {
+			const input = store.add(new BrowserEditorInput({ id }, async () => { throw new Error('Not needed'); }, upcastPartial<IThemeService>({}), NullTelemetryService, browserService));
 			if (owner) {
 				input.model = upcastPartial<IBrowserViewModel>({
 					owner,
@@ -196,17 +196,24 @@ suite('SessionBrowserViewController', () => {
 
 	test('keeps the session\'s pages while one of its subagent chats is shown', () => {
 		const { first, onWillOpenEditor, workingSetService, filter, input } = setup();
-		const page = input({ type: 'agent', sessionId: first.mainChat.get().resource.toString() });
+		const owner = first.mainChat.get().resource.toString();
+		const page = input({ type: 'agent', sessionId: owner });
+		const closedWhileQueued = input({ type: 'agent', sessionId: owner }, 'closed-while-queued');
 		onWillOpenEditor.fire({ editor: page, groupId: 1 });
+		onWillOpenEditor.fire({ editor: closedWhileQueued, groupId: 1 });
 		const subagent = first.chats.get()[2].resource;
-		const restore = workingSetService.beginRestore({ sessionResource: first.resource, chatResource: subagent });
+		const restoreOwner = { sessionResource: first.resource, chatResource: subagent };
+		const restore = workingSetService.beginRestore(restoreOwner);
+		// The restore is only queued, so closing a tab still disposes its page.
+		closedWhileQueued.dispose();
+		workingSetService.beginApply(restoreOwner);
 		page.dispose();
 		restore.dispose();
 		const afterChatSwap = page.isDisposed();
 		const inSubagentChat = filter.include(page, { activeSessionId: subagent.with({ query: 'subagentChatResource=ahp-chat%3A%2F%2Fsubagent', fragment: 'subagent/task' }).toString() });
 		page.dispose();
-		assert.deepStrictEqual({ afterChatSwap, inSubagentChat, afterUserClose: page.isDisposed() }, {
-			afterChatSwap: false, inSubagentChat: true, afterUserClose: true,
+		assert.deepStrictEqual({ closedWhileQueued: closedWhileQueued.isDisposed(), afterChatSwap, inSubagentChat, afterUserClose: page.isDisposed() }, {
+			closedWhileQueued: true, afterChatSwap: false, inSubagentChat: true, afterUserClose: true,
 		});
 	});
 

@@ -10,6 +10,7 @@ import { IBrowserViewNetwork } from '../../../../../platform/browserView/common/
 import { BrowserViewUri } from '../../../../../platform/browserView/common/browserViewUri.js';
 import { IInvokeFunctionResult, IPlaywrightService } from '../../../../../platform/browserView/common/playwrightService.js';
 import { IAgentNetworkFilterService } from '../../../../../platform/networkFilter/common/networkFilterService.js';
+import { ISandboxNetworkRestrictions } from '../../../../../platform/sandbox/common/sandboxSettingsResolutionHelper.js';
 import { isLocalhostAuthority } from '../../../../../platform/url/common/trustedDomains.js';
 import { IEditorService } from '../../../../services/editor/common/editorService.js';
 import { IToolInvocation, IToolResult } from '../../../chat/common/tools/languageModelToolsService.js';
@@ -31,6 +32,14 @@ export const DEFAULT_ELEMENT_LABEL = localize('browser.element', 'element');
  */
 export function getChatResource(invocation: IToolInvocation): URI | undefined {
 	return invocation.originatingChatResource ?? invocation.context?.sessionResource;
+}
+
+/**
+ * The sandbox network restrictions of the chat that made a tool invocation,
+ * which the agent host supplies even when no chat view renders the call.
+ */
+export function getSandboxNetworkRestrictions(invocation: IToolInvocation): ISandboxNetworkRestrictions | undefined {
+	return invocation.context?.sandboxNetworkRestrictions ?? invocation.sandboxNetworkRestrictions;
 }
 
 /**

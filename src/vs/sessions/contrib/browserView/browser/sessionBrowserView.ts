@@ -139,9 +139,11 @@ export class SessionBrowserViewController extends Disposable implements IWorkben
 		store.add(input.onBeforeDispose(e => {
 			const activeSession = host?.session.get();
 
-			// Keep the browser while a session swap or a working-set restore closes it. With chat-scoped
-			// working sets, switching to another chat of the same session (such as a subagent's) closes it too.
-			if (session.sessionId !== activeSession?.sessionId || this._editorWorkingSetService.restoreState.get().restoring) {
+			// Keep the browser while a session swap or a working set replacing the open editors closes it. With
+			// chat-scoped working sets, switching to another chat of the same session (such as a subagent's) closes
+			// it too. A restore that is only queued (such as one waiting for the workspace) replaces nothing yet,
+			// so closing a tab then still disposes its page.
+			if (session.sessionId !== activeSession?.sessionId || this._editorWorkingSetService.restoreState.get().applying) {
 				e.veto();
 			}
 		}));

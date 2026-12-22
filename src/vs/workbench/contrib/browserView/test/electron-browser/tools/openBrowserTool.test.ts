@@ -151,13 +151,31 @@ suite('OpenBrowserTool', () => {
 			upcastPartial<ToolProgress>({ report: () => { } }),
 			CancellationToken.None
 		);
-		assert.deepStrictEqual({ createOptions, editorOpenOptions, summaryArguments }, {
+		const sandboxed = { createOptions, editorOpenOptions, summaryArguments };
+
+		// A headless agent-host call has no rendering context, but still carries its chat's restrictions.
+		await tool.invoke(
+			upcastPartial<IToolInvocation>({
+				parameters: { url: 'https://example.com', forceNew: true },
+				context: undefined,
+				originatingChatResource: URI.parse('chat:session'),
+				sandboxNetworkRestrictions: restrictions,
+			}),
+			async () => 0,
+			upcastPartial<ToolProgress>({ report: () => { } }),
+			CancellationToken.None
+		);
+		const sandboxedExpected = {
 			...expected,
 			createOptions: {
 				...expected.createOptions,
-				initialAudiences: [{ type: 'agent', sessionId: 'chat:session' }],
+				initialAudiences: [{ type: 'agent' as const, sessionId: 'chat:session' }],
 				sandboxNetworkRestrictions: restrictions,
 			},
+		};
+		assert.deepStrictEqual({ sandboxed, headlessSandboxed: { createOptions, editorOpenOptions, summaryArguments } }, {
+			sandboxed: sandboxedExpected,
+			headlessSandboxed: sandboxedExpected,
 		});
 	});
 
