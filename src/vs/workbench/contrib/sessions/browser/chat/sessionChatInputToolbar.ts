@@ -409,8 +409,8 @@ export class SessionChatInputToolbar extends Disposable {
 	/**
 	 * Whether the reflected chat is a subagent (worker) chat. Its pills describe
 	 * the session the subagent was spawned from rather than the subagent's own
-	 * work, so the row shows only the session's browsers there, which the user
-	 * opens the subagent's chat to watch it work in.
+	 * work, so the row shows only the session's browsers there, letting the user
+	 * reach the page the subagent is working in.
 	 */
 	private readonly _isSubagentChat: IObservable<boolean> = derived(this, reader => this._chat.read(reader)?.origin?.kind === ChatOriginKind.Tool);
 
@@ -497,7 +497,7 @@ export class SessionChatInputToolbar extends Disposable {
 			derived(this, reader => this._session.read(reader)?.workspace.read(reader)?.folders ?? [])));
 		this._customizationSections = sessionCustomizations.sections;
 
-		const pillsVisible = derived(this, reader => this._debugData.read(reader) !== undefined || !this._isSubagentChat.read(reader));
+		const showAllPills = derived(this, reader => this._debugData.read(reader) !== undefined || !this._isSubagentChat.read(reader));
 		this._backgroundActivities = this._register(instantiationService.createInstance(SessionBackgroundActivitiesControl, this._session, this._chat, pillsEnabled, constObservable(true)));
 		const backgroundShells = this._register(instantiationService.createInstance(SessionBackgroundShellsControl, this._chat));
 		this.backgroundActivityPillSections = {
@@ -593,7 +593,7 @@ export class SessionChatInputToolbar extends Disposable {
 		let supportedOpenerUris = new Set<string>();
 		const activityBarOpeners = derived(this, reader => {
 			openerChanges.read(reader);
-			if (!pillsVisible.read(reader) || this._debugData.read(reader) || entitlementService.sentimentObs.read(reader).hidden) {
+			if (!showAllPills.read(reader) || this._debugData.read(reader) || entitlementService.sentimentObs.read(reader).hidden) {
 				supportedOpenerUris.clear();
 				return constObservable<ReadonlySet<string>>(new Set());
 			}
@@ -629,7 +629,7 @@ export class SessionChatInputToolbar extends Disposable {
 		const activeEditor = observableFromEvent(this, editorService.onDidActiveEditorChange, () => editorService.activeEditor);
 		const editorPaneVisible = observableFromEvent(this, layoutService.onDidChangePartVisibility, () => layoutService.isVisible(Parts.EDITOR_PART, mainWindow));
 		this.activityBarActions = derived(this, reader => {
-			if (!pillsVisible.read(reader) || this._debugData.read(reader) || entitlementService.sentimentObs.read(reader).hidden) {
+			if (!showAllPills.read(reader) || this._debugData.read(reader) || entitlementService.sentimentObs.read(reader).hidden) {
 				return [];
 			}
 			const chat = this._chat.read(reader);
@@ -648,7 +648,7 @@ export class SessionChatInputToolbar extends Disposable {
 					|| !!editor.resource && refs.some(ref => availableEntries.some(entry => entry.id === (ref.recordedReferenceId ?? ref.uri.toString())) && isEqual(ref.uri, editor.resource)));
 				const checked = editorPaneVisible.read(reader) && matchesEditor(activeEditor.read(reader));
 				const currentEntries = () => {
-					if (this._store.isDisposed || !pillsVisible.read(undefined) || this._debugData.read(undefined) || entitlementService.sentimentObs.read(undefined).hidden || this._chat.read(undefined) !== chat || this._session.read(undefined) !== session) {
+					if (this._store.isDisposed || !showAllPills.read(undefined) || this._debugData.read(undefined) || entitlementService.sentimentObs.read(undefined).hidden || this._chat.read(undefined) !== chat || this._session.read(undefined) !== session) {
 						return [];
 					}
 					const supported = activityBarOpeners.read(undefined).read(undefined);
@@ -780,9 +780,9 @@ export class SessionChatInputToolbar extends Disposable {
 			enabled: constObservable(true),
 			sources: derived(reader => {
 				const changesHidden = changesOptions?.hidden?.read(reader) ?? false;
-				const browsersOnly = !pillsVisible.read(reader);
+				const allPills = showAllPills.read(reader);
 				return sources.sources
-					.filter(source => (!changesHidden || source.kind !== SessionChatPillKind.Changes) && (!browsersOnly || source.kind === SessionChatPillKind.Browsers))
+					.filter(source => (!changesHidden || source.kind !== SessionChatPillKind.Changes) && (allPills || source.kind === SessionChatPillKind.Browsers))
 					.flatMap(source => source.kind === SessionChatPillKind.Artifacts ? [...integratedSources.read(reader), source] : [source]);
 			}),
 			offeredKinds: SESSION_CHAT_PILL_KINDS,
