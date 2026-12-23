@@ -25,7 +25,6 @@ import { IEditorService } from '../../../../../workbench/services/editor/common/
 import { IFocusedSessionHostService, ISessionHost } from '../../../../../workbench/services/sessions/browser/sessionHost.js';
 import { IChat, ISession, SessionStatus } from '../../../../../workbench/services/sessions/common/session.js';
 import { stubSessionHosts } from '../../../../../workbench/contrib/sessions/test/browser/sessionHostTestUtils.js';
-import { ISessionEditorWorkingSetService, SessionEditorWorkingSetService } from '../../../layout/common/sessionEditorWorkingSet.js';
 import { SessionBrowserViewController } from '../../browser/sessionBrowserView.js';
 
 suite('SessionBrowserViewController', () => {
@@ -57,7 +56,9 @@ suite('SessionBrowserViewController', () => {
 		const mainGroup = upcastPartial<IEditorGroup>({ id: 1, windowId: mainWindow.vscodeWindowId });
 		const chatWindowGroup = upcastPartial<IEditorGroup>({ id: 2, windowId: 1000 });
 		const onDidAddGroup = store.add(new Emitter<IEditorGroup>());
+		const workingSet = { applying: false };
 		const editorGroupsService = upcastPartial<IEditorGroupsService>({
+			get isApplyingWorkingSet() { return workingSet.applying; },
 			onDidAddGroup: onDidAddGroup.event,
 			getGroup: id => id === mainGroup.id ? mainGroup : id === chatWindowGroup.id ? chatWindowGroup : undefined,
 		});
@@ -96,8 +97,6 @@ suite('SessionBrowserViewController', () => {
 			registerContextualFilter: value => { filter = value; return Disposable.None; },
 		});
 		instantiationService.stub(IBrowserViewWorkbenchService, browserService);
-		const workingSetService = new SessionEditorWorkingSetService();
-		instantiationService.stub(ISessionEditorWorkingSetService, workingSetService);
 		store.add(instantiationService.createInstance(SessionBrowserViewController));
 
 		function input(owner?: IBrowserViewOwner, id = 'page') {
@@ -117,7 +116,7 @@ suite('SessionBrowserViewController', () => {
 			return input;
 		}
 
-		return { first, second, mainSession, focusedSession, chatWindowSession, chatWindowGroup, onWillOpenEditor, onDidAddGroup, workingSetService, handler: handler!, filter: filter!, input };
+		return { first, second, mainSession, focusedSession, chatWindowSession, chatWindowGroup, onWillOpenEditor, onDidAddGroup, workingSet, handler: handler!, filter: filter!, input };
 	}
 
 	test('only automatically opens agent pages owned by the main window active session', () => {
@@ -195,25 +194,24 @@ suite('SessionBrowserViewController', () => {
 	});
 
 	test('keeps the session\'s pages while one of its subagent chats is shown', () => {
-		const { first, onWillOpenEditor, workingSetService, filter, input } = setup();
+		const { first, onWillOpenEditor, workingSet, filter, input } = setup();
 		const owner = first.mainChat.get().resource.toString();
 		const page = input({ type: 'agent', sessionId: owner });
-		const closedWhileQueued = input({ type: 'agent', sessionId: owner }, 'closed-while-queued');
+		const closedOutsideApply = input({ type: 'agent', sessionId: owner }, 'closed-outside-apply');
 		onWillOpenEditor.fire({ editor: page, groupId: 1 });
-		onWillOpenEditor.fire({ editor: closedWhileQueued, groupId: 1 });
-		const subagent = first.chats.get()[2].resource;
-		const restoreOwner = { sessionResource: first.resource, chatResource: subagent };
-		const restore = workingSetService.beginRestore(restoreOwner);
-		// The restore is only queued, so closing a tab still disposes its page.
-		closedWhileQueued.dispose();
-		workingSetService.beginApply(restoreOwner);
+		onWillOpenEditor.fire({ editor: closedOutsideApply, groupId: 1 });
+		// No working set is being applied, so closing a tab disposes its page.
+		closedOutsideApply.dispose();
+		// Switching to the subagent's chat applies its working set, which closes the page.
+		workingSet.applying = true;
 		page.dispose();
-		restore.dispose();
+		workingSet.applying = false;
 		const afterChatSwap = page.isDisposed();
+		const subagent = first.chats.get()[2].resource;
 		const inSubagentChat = filter.include(page, { activeSessionId: subagent.with({ query: 'subagentChatResource=ahp-chat%3A%2F%2Fsubagent', fragment: 'subagent/task' }).toString() });
 		page.dispose();
-		assert.deepStrictEqual({ closedWhileQueued: closedWhileQueued.isDisposed(), afterChatSwap, inSubagentChat, afterUserClose: page.isDisposed() }, {
-			closedWhileQueued: true, afterChatSwap: false, inSubagentChat: true, afterUserClose: true,
+		assert.deepStrictEqual({ closedOutsideApply: closedOutsideApply.isDisposed(), afterChatSwap, inSubagentChat, afterUserClose: page.isDisposed() }, {
+			closedOutsideApply: true, afterChatSwap: false, inSubagentChat: true, afterUserClose: true,
 		});
 	});
 

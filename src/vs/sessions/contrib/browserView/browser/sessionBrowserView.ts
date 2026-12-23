@@ -17,7 +17,6 @@ import { ISessionsManagementService } from '../../../../workbench/contrib/sessio
 import { getFocusedSessionChatSource, getMainWindowHost, IFocusedSessionHostService, ISessionHostService } from '../../../../workbench/services/sessions/browser/sessionHost.js';
 import { ISession } from '../../../../workbench/services/sessions/common/session.js';
 import { IObservable, runOnChange } from '../../../../base/common/observable.js';
-import { ISessionEditorWorkingSetService } from '../../layout/common/sessionEditorWorkingSet.js';
 
 export class SessionBrowserViewController extends Disposable implements IWorkbenchContribution {
 
@@ -37,7 +36,6 @@ export class SessionBrowserViewController extends Disposable implements IWorkben
 		@IBrowserViewWorkbenchService private readonly _browserViewService: IBrowserViewWorkbenchService,
 		@IEditorService private readonly _editorService: IEditorService,
 		@IEditorGroupsService private readonly _editorGroupsService: IEditorGroupsService,
-		@ISessionEditorWorkingSetService private readonly _editorWorkingSetService: ISessionEditorWorkingSetService,
 	) {
 		super();
 		this._mainWindowSession = getMainWindowHost(this._sessionHostService).session;
@@ -139,11 +137,10 @@ export class SessionBrowserViewController extends Disposable implements IWorkben
 		store.add(input.onBeforeDispose(e => {
 			const activeSession = host?.session.get();
 
-			// Keep the browser while a session swap or a working set replacing the open editors closes it. With
+			// Keep the browser while a session swap closes it, or while a working set is being applied. With
 			// chat-scoped working sets, switching to another chat of the same session (such as a subagent's) closes
-			// it too. A restore that is only queued (such as one waiting for the workspace) replaces nothing yet,
-			// so closing a tab then still disposes its page.
-			if (session.sessionId !== activeSession?.sessionId || this._editorWorkingSetService.restoreState.get().applying) {
+			// it too. Outside that, closing a tab disposes its page.
+			if (session.sessionId !== activeSession?.sessionId || this._editorGroupsService.isApplyingWorkingSet) {
 				e.veto();
 			}
 		}));
